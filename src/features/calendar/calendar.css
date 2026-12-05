@@ -1,0 +1,60 @@
+/* Week / Month navigation and copy dialog */
+.cal-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cal-nav-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  min-width: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.cal-btn:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+.cal-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.cal-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.cal-btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.cal-btn-primary:hover:not(:disabled) { background: var(--primary); color: #fff; filter: brightness(1.08); }
+.cal-select {
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.cal-select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.cal-copy-panel { width: min(460px, 100%); }
+.cal-copy-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.cal-copy-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cal-copy-label { width: 56px; flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.cal-copy-range { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal-copy-picker { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cal-copy-summary { margin: 0; font-size: 13.5px; color: var(--text); }
+.cal-copy-skipped { margin: 0; font-size: 12.5px; color: var(--priority-med-text, var(--text-muted)); }
+.cal-copy-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 20px 16px; border-top: 1px solid var(--border); }
+
+@media (max-width: 600px) {
+  .cal-nav { width: 100%; }
+  .cal-btn, .cal-select { min-height: 40px; }
+  .cal-btn { min-width: 40px; }
+  .cal-nav-group { flex: 1 1 100%; }
+  .cal-copy-panel { width: 100%; }
+  .cal-copy-label { width: 100%; }
+}

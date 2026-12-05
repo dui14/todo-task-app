@@ -1,0 +1,8 @@
+.notif-presets { flex-wrap: wrap; max-width: 100%; }
+.notif-presets button { padding: 6px 10px; }
+.notif-custom { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+.notif-sub[aria-disabled="true"] { opacity: 0.6; }
+@media (max-width: 600px) {
+  .notif-presets { display: flex; }
+  .notif-presets button { border-left: 1px solid var(--border-strong); flex: 1 1 auto; }
+}

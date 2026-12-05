@@ -1,0 +1,112 @@
+/* Live control: sits on the Daily date banner (primary-colored surface, white text). */
+.live-control { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+
+.live-group {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  overflow: hidden;
+  transition: background 0.2s, border-color 0.2s;
+}
+.live-group.is-on { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.7); }
+
+.live-btn,
+.live-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 13px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.live-btn:hover,
+.live-stop:hover { background: rgba(255, 255, 255, 0.14); }
+.live-btn:disabled,
+.live-stop:disabled { cursor: progress; opacity: 0.75; }
+.live-btn:focus-visible,
+.live-stop:focus-visible { outline: 2px solid #fff; outline-offset: -3px; border-radius: 999px; }
+.live-stop { border-left: 1px solid rgba(255, 255, 255, 0.35); font-weight: 500; padding: 0 12px; }
+
+.live-host { font-weight: 400; opacity: 0.85; font-variant-numeric: tabular-nums; }
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  flex: none;
+}
+.live-dot.is-on {
+  border-color: #4ade80;
+  background: #4ade80;
+  box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6);
+  animation: live-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55); }
+  70%, 100% { box-shadow: 0 0 0 7px rgba(74, 222, 128, 0); }
+}
+
+.live-error { font-size: 12px; color: #fff; background: rgba(0, 0, 0, 0.22); padding: 3px 8px; border-radius: 6px; max-width: 320px; }
+
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Browser picker popover (non-modal). */
+.live-pick {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  width: 280px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 32px rgba(15, 20, 35, 0.18), 0 2px 6px rgba(15, 20, 35, 0.08);
+}
+.live-pick-title { font-size: 13px; font-weight: 700; }
+.live-pick-hint { margin: 4px 0 10px; font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+.live-pick-list { display: flex; flex-direction: column; gap: 4px; }
+.live-pick-item,
+.live-pick-cancel {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.live-pick-item:hover { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+.live-pick-item:focus-visible,
+.live-pick-cancel:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.live-pick-cancel { margin-top: 8px; width: 100%; text-align: center; border-color: transparent; color: var(--text-muted); }
+.live-pick-cancel:hover { background: var(--surface-alt); }
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot.is-on { animation: none; }
+}
