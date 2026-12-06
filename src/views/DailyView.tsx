@@ -1,5 +1,5 @@
 import { useState } from "react"
-import type { Task, ImportantDate, AppData, Priority, Status } from "../App"
+import type { Task, ImportantDate, AppData, Priority } from "../App"
 import { TimePickerDialog, DurationPickerDialog } from "../timePicker"
 import { formatTimeSlot, timeSlotMinutes, toDateStr } from "../dateUtils"
 import { useT } from "../i18n"
@@ -9,6 +9,8 @@ import { capList, SHORT_LIST_VISIBLE, TASKS_VISIBLE } from "../features/lists/li
 import { newId } from "../features/lists/ids"
 import ListDialog from "../components/ListDialog"
 import DayTasksDialog from "../components/DayTasksDialog"
+import { DurationText, PrioritySelect, StatusSelect, useDurationLimit } from "../features/tasks/TaskCells"
+import { doneToggle } from "../features/tasks/status"
 
 /** Focus an input that appears on the next render (inline row or inside a dialog). */
 function focusLater(selector: string) {
@@ -46,6 +48,7 @@ export default function DailyView({ data, updateTask, addTask, deleteTask, updat
 
   const [timePicker, setTimePicker] = useState<{ id: string; value: string } | null>(null)
   const [durationPicker, setDurationPicker] = useState<{ id: string; value: string } | null>(null)
+  const durationLimit = useDurationLimit()
 
   function newTask(): Task {
     return {
@@ -252,7 +255,7 @@ export default function DailyView({ data, updateTask, addTask, deleteTask, updat
               <tr>
                 <th style={{ width: 110 }}>{t("daily.timeSlot")}</th>
                 <th>{t("daily.descriptionCol")}</th>
-                <th style={{ width: 90 }}>{t("table.priority")}</th>
+                <th style={{ width: 112 }}>{t("table.priority")}</th>
                 <th style={{ width: 120 }}>{t("table.status")}</th>
                 <th style={{ width: 80 }}>{t("table.duration")}</th>
                 <th>{t("table.notes")}</th>
@@ -285,31 +288,14 @@ export default function DailyView({ data, updateTask, addTask, deleteTask, updat
                     />
                   </td>
                   <td data-cell="prio">
-                    <select
-                      className="cell-select"
-                      value={task.priority}
-                      onChange={e => updateTask(task.id, { priority: e.target.value as Priority })}
-                    >
-                      <option value="High">{t("priority.High")}</option>
-                      <option value="Medium">{t("priority.Medium")}</option>
-                      <option value="Low">{t("priority.Low")}</option>
-                    </select>
+                    <PrioritySelect task={task} onChange={priority => updateTask(task.id, { priority })} />
                   </td>
                   <td data-cell="status">
-                    <select
-                      className="cell-select"
-                      value={task.status}
-                      onChange={e => updateTask(task.id, { status: e.target.value as Status })}
-                    >
-                      <option value="Not Started">{t("status.Not Started")}</option>
-                      <option value="In Progress">{t("status.In Progress")}</option>
-                      <option value="Completed">{t("status.Completed")}</option>
-                      <option value="Deferred">{t("status.Deferred")}</option>
-                    </select>
+                    <StatusSelect task={task} onChange={status => updateTask(task.id, { status })} />
                   </td>
                   <td data-cell="dur">
                     <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                      <span style={{ fontSize: 13 }}>{task.duration || "—"}</span>
+                      <DurationText task={task} tasks={data.tasks} style={{ fontSize: 13 }} />
                       <button
                         className="time-pick-btn"
                         title={t("daily.changeDuration")}
@@ -330,10 +316,7 @@ export default function DailyView({ data, updateTask, addTask, deleteTask, updat
                       type="checkbox"
                       className="task-checkbox"
                       checked={task.completed}
-                      onChange={e => updateTask(task.id, {
-                        completed: e.target.checked,
-                        status: e.target.checked ? "Completed" : task.status === "Completed" ? "Not Started" : task.status
-                      })}
+                      onChange={e => updateTask(task.id, doneToggle(task, e.target.checked))}
                     />
                   </td>
                   <td data-cell="del">
@@ -444,6 +427,7 @@ export default function DailyView({ data, updateTask, addTask, deleteTask, updat
       {durationPicker && (
         <DurationPickerDialog
           value={durationPicker.value}
+          {...durationLimit(data.tasks.find(x => x.id === durationPicker.id), data.tasks)}
           onConfirm={duration => updateTask(durationPicker.id, { duration })}
           onClose={() => setDurationPicker(null)}
         />

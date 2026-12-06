@@ -38,15 +38,15 @@ body {
   --radius-sm: 5px;
 
   /* Priority colors */
-  --priority-high: #fef2f2;
+  --priority-high: #fce9e9;
   --priority-high-text: #dc2626;
-  --priority-high-border: #fecaca;
-  --priority-med: #fffbeb;
-  --priority-med-text: #d97706;
-  --priority-med-border: #fde68a;
-  --priority-low: #f0fdf4;
-  --priority-low-text: #16a34a;
-  --priority-low-border: #bbf7d0;
+  --priority-high-border: #f5b9b9;
+  --priority-med: #fdf2dc;
+  --priority-med-text: #c26a05;
+  --priority-med-border: #f3d38c;
+  --priority-low: #e8f6ed;
+  --priority-low-text: #15803d;
+  --priority-low-border: #a9dfbc;
 
   /* Status colors */
   --status-notstarted: #f3f4f6;
@@ -142,6 +142,12 @@ body {
   color: var(--header-text);
   text-decoration: none;
   flex-shrink: 0;
+}
+
+.app-logo-img { display: block; height: 28px; width: auto; }
+/* The name stays in the DOM for screen readers; the wordmark image shows it. */
+.app-logo .app-title {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
 
 .app-title {
@@ -1715,6 +1721,10 @@ body {
   font-weight: 600;
 }
 
+.m3-dial-num.is-disabled { color: var(--text-faint); opacity: 0.4; }
+.m3-meridiem-btn:disabled { opacity: 0.35; cursor: not-allowed; background: transparent; }
+.m3-limit-hint { color: var(--text-muted); margin-top: 4px; }
+
 /* Actions row */
 .m3-actions {
   display: flex;
@@ -2295,3 +2305,24 @@ body {
 .week-group-day { font-size: 13px; text-transform: capitalize; }
 .week-group-meta { margin-left: 10px; font-size: 12px; font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .week-group-row.is-today .week-group-meta { color: var(--primary); opacity: 0.8; }
+
+/* ── Priority at a glance: colored edge on every task row + tinted priority field ── */
+.task-table tbody tr.row-high > td:first-child { box-shadow: inset 4px 0 0 var(--priority-high-text); }
+.task-table tbody tr.row-medium > td:first-child { box-shadow: inset 4px 0 0 var(--priority-med-text); }
+.task-table tbody tr.row-low > td:first-child { box-shadow: inset 4px 0 0 var(--priority-low-text); }
+.cell-select.prio-high { color: var(--priority-high-text); font-weight: 700; }
+.cell-select.prio-medium { color: var(--priority-med-text); font-weight: 700; }
+.cell-select.prio-low { color: var(--priority-low-text); font-weight: 600; }
+.cell-select.prio-high option, .cell-select.prio-medium option, .cell-select.prio-low option { color: var(--text); font-weight: 400; }
+@media (max-width: 600px) {
+  .task-table tbody tr[class*="row-"] > td:first-child { box-shadow: none; }
+  .task-table tbody tr.row-high { box-shadow: inset 4px 0 0 var(--priority-high-text); }
+  .task-table tbody tr.row-medium { box-shadow: inset 4px 0 0 var(--priority-med-text); }
+  .task-table tbody tr.row-low { box-shadow: inset 4px 0 0 var(--priority-low-text); }
+  .task-table .cell-select.prio-high { background-color: var(--priority-high); border-color: var(--priority-high-border); }
+  .task-table .cell-select.prio-medium { background-color: var(--priority-med); border-color: var(--priority-med-border); }
+  .task-table .cell-select.prio-low { background-color: var(--priority-low); border-color: var(--priority-low-border); }
+}
+
+/* Duration that runs into the next task */
+.dur-overlap { color: var(--danger); font-weight: 600; }

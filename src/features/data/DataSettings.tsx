@@ -1,12 +1,12 @@
 import { useRef, useState } from "react"
 import type { AppData } from "../../App"
 import { importData, saveExportFile } from "../../data/repository"
-import { toDateStr, parseDateStr } from "../../dateUtils"
+import { toDateStr, parseDateStr, formatDMY } from "../../dateUtils"
 import { useT, type MessageKey } from "../../i18n"
 import { useSettings } from "../../settings/SettingsContext"
 import { buildExportFile, type ExportFormat } from "./buildFile"
 import ImportDialog from "./ImportDialog"
-import type { ExportScope } from "./model"
+import { weekRange, type ExportScope } from "./model"
 import { parseBackup, previewImport, type ParsedBackup } from "./parse"
 import "./data.css"
 
@@ -21,6 +21,37 @@ const FORMATS: ExportFormat[] = ["xlsx", "txt"]
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 type Status = { kind: "ok" | "error"; text: string } | null
+
+/** Moves the export anchor by whole weeks or months; the anchor's own week/month is what gets exported. */
+export function shiftAnchor(anchor: string, scope: "weekly" | "monthly", step: number): string {
+  const d = parseDateStr(anchor)
+  if (scope === "weekly") return toDateStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() + step * 7))
+  return toDateStr(new Date(d.getFullYear(), d.getMonth() + step, 1))
+}
+
+function PeriodStepper({ scope, anchor, onChange }: { scope: "weekly" | "monthly"; anchor: string; onChange: (a: string) => void }) {
+  const { t, locale } = useT()
+  const d = parseDateStr(anchor)
+  const weekly = scope === "weekly"
+  let label: string
+  if (weekly) {
+    const [start, end] = weekRange(d)
+    label = `${formatDMY(start).slice(0, 5)} – ${formatDMY(end)}`
+  } else {
+    label = d.toLocaleDateString(locale, { month: "long", year: "numeric" })
+  }
+  return (
+    <div className="data-period" role="group" aria-label={weekly ? t("data.export.week") : t("data.export.month")} data-testid="export-period">
+      <button type="button" className="data-period-btn" data-testid="export-prev"
+        aria-label={weekly ? t("data.export.prevWeek") : t("data.export.prevMonth")}
+        onClick={() => onChange(shiftAnchor(anchor, scope, -1))}>‹</button>
+      <span className="data-period-label" data-testid="export-period-label">{label}</span>
+      <button type="button" className="data-period-btn" data-testid="export-next"
+        aria-label={weekly ? t("data.export.nextWeek") : t("data.export.nextMonth")}
+        onClick={() => onChange(shiftAnchor(anchor, scope, 1))}>›</button>
+    </div>
+  )
+}
 
 export default function DataSettings({ data, onImported }: DataSettingsProps) {
   const { t } = useT()
@@ -103,7 +134,10 @@ export default function DataSettings({ data, onImported }: DataSettingsProps) {
               </button>
             ))}
           </div>
-          {scope !== "all" && (
+          {(scope === "weekly" || scope === "monthly") && (
+            <PeriodStepper scope={scope} anchor={anchor || toDateStr(new Date())} onChange={setAnchor} />
+          )}
+          {scope === "daily" && (
             <input
               type="date"
               className="settings-select data-date"

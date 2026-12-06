@@ -3,6 +3,7 @@ import type { Priority, Task } from "../App"
 import { formatTimeSlot, timeSlotMinutes } from "../dateUtils"
 import { useT } from "../i18n"
 import { useSettings } from "../settings/SettingsContext"
+import { doneToggle } from "../features/tasks/status"
 
 interface Props {
   date: Date
@@ -92,7 +93,7 @@ export default function DayTasksDialog({ date, tasks, onClose, updateTask, delet
                 className="task-checkbox"
                 checked={task.completed}
                 aria-label={t("calendar.markDone", { name: task.description || t("calendar.taskFallback") })}
-                onChange={e => updateTask(task.id, { completed: e.target.checked, status: e.target.checked ? "Completed" : "Not Started" })}
+                onChange={e => updateTask(task.id, doneToggle(task, e.target.checked))}
               />
               <span className="dtd-time">{formatTimeSlot(task.timeSlot, settings.timeFormat)}</span>
               <input

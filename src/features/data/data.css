@@ -34,3 +34,24 @@
   .data-export-controls .settings-seg button { flex: 1; padding: 0 4px; }
   .data-date { width: 100%; }
 }
+
+/* Week / month picker for export: one compact stepper instead of a day picker. */
+.data-period {
+  display: inline-flex; align-items: center; gap: 2px; min-height: 32px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface);
+}
+.data-period-btn {
+  min-width: 30px; min-height: 30px; border: 0; background: transparent; color: var(--text-muted);
+  font-size: 18px; line-height: 1; cursor: pointer; border-radius: var(--radius-sm); font-family: inherit;
+}
+.data-period-btn:hover { background: var(--surface-alt); color: var(--text); }
+.data-period-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.data-period-label {
+  min-width: 140px; padding: 0 4px; text-align: center; font-size: 13px; font-weight: 600;
+  font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text);
+}
+@media (max-width: 600px) {
+  .data-period { width: 100%; justify-content: space-between; }
+  .data-period-btn { min-width: 40px; min-height: 36px; }
+  .data-period-label { min-width: 0; flex: 1; }
+}

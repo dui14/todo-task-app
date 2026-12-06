@@ -18,7 +18,7 @@ function parseAppTime(s: string): { hour: number; minute: number; ampm: "AM" | "
   }
 }
 
-type Unit = "seconds" | "minutes" | "hours"
+export type Unit = "seconds" | "minutes" | "hours"
 
 const UNIT_SUFFIX: Record<Unit, string> = { seconds: "s", minutes: "m", hours: "h" }
 
@@ -70,6 +70,7 @@ function Dial({
   onCommit,
   label,
   valueText,
+  max,
 }: {
   scale: "12" | "60"
   value: number
@@ -77,6 +78,8 @@ function Dial({
   onCommit?: () => void
   label: string
   valueText: string
+  /** Highest selectable value; larger numbers are dimmed and dragging past them stops here. */
+  max?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const dragging = useRef(false)
@@ -88,12 +91,14 @@ function Dial({
     const x = ((clientX - box.left) / box.width) * DIAL_SIZE
     const y = ((clientY - box.top) / box.height) * DIAL_SIZE
     const deg = degFromPoint(x, y)
+    let v: number
     if (scale === "12") {
       const step = Math.round(deg / 30) % 12
-      onChange(step === 0 ? 12 : step)
+      v = step === 0 ? 12 : step
     } else {
-      onChange(Math.round(deg / 6) % 60)
+      v = Math.round(deg / 6) % 60
     }
+    onChange(max !== undefined && v > max ? max : v)
   }
 
   function down(e: React.PointerEvent<HTMLDivElement>) {
@@ -144,7 +149,7 @@ function Dial({
         return (
           <span
             key={n}
-            className={`m3-dial-num${n === value ? " active" : ""}`}
+            className={`m3-dial-num${n === value ? " active" : ""}${max !== undefined && n > max ? " is-disabled" : ""}`}
             style={{ left: `${(p.x / DIAL_SIZE) * 100}%`, top: `${(p.y / DIAL_SIZE) * 100}%` }}
           >
             {scale === "60" ? String(n).padStart(2, "0") : n}
@@ -351,33 +356,58 @@ interface DurationPickerDialogProps {
   value: string
   onConfirm: (duration: string) => void
   onClose: () => void
+  /** Longest allowed duration in minutes (time left until the next task). Omit for no limit. */
+  maxMinutes?: number
+  /** Shown under the field when a limit applies, e.g. "Up to 45m (next task at 4:45 PM)". */
+  limitText?: string
 }
 
-export function DurationPickerDialog({ value, onConfirm, onClose }: DurationPickerDialogProps) {
-  const { t } = useT()
+/** Highest amount a unit can take without passing `maxMinutes`. */
+export function unitMax(unit: Unit, maxMinutes?: number): number {
+  const face = unit === "hours" ? 12 : 59
+  if (maxMinutes === undefined) return face
+  if (unit === "hours") return Math.min(face, Math.floor(maxMinutes / 60))
+  if (unit === "minutes") return Math.min(face, Math.floor(maxMinutes))
+  return maxMinutes >= 1 ? face : 0
+}
+
+function initialDuration(value: string, maxMinutes?: number): { amount: number; unit: Unit } {
   const parsed = parseDuration(value)
-  const [amount, setAmount] = useState(parsed.amount)
-  const [unit, setUnit] = useState<Unit>(parsed.unit)
+  const cap = unitMax(parsed.unit, maxMinutes)
+  if (parsed.amount <= cap) return parsed
+  if (cap >= 1) return { amount: cap, unit: parsed.unit }
+  // The stored unit can't fit at all (e.g. 2h before a task 45m later): fall back to minutes.
+  return { amount: Math.max(1, unitMax("minutes", maxMinutes)), unit: "minutes" }
+}
+
+export function DurationPickerDialog({ value, onConfirm, onClose, maxMinutes, limitText }: DurationPickerDialogProps) {
+  const { t } = useT()
+  const [init] = useState(() => initialDuration(value, maxMinutes))
+  const [amount, setAmount] = useState(init.amount)
+  const [unit, setUnit] = useState<Unit>(init.unit)
   const [keyboard, setKeyboard] = useState(false)
   const [amountText, setAmountText] = useState("")
 
   // Hours read off a 1–12 face; seconds and minutes off a 0–59 face.
   const scale: "12" | "60" = unit === "hours" ? "12" : "60"
-  const max = unit === "hours" ? 12 : 59
+  const max = unitMax(unit, maxMinutes)
+  const valid = amount > 0 && amount <= max
   const preview = `${amount} ${amount === 1 ? unit.slice(0, -1) : unit}`
 
   const handleConfirm = useCallback(() => {
-    if (amount <= 0) return
+    if (!valid) return
     onConfirm(`${amount}${UNIT_SUFFIX[unit]}`)
     onClose()
-  }, [amount, unit, onConfirm, onClose])
+  }, [valid, amount, unit, onConfirm, onClose])
 
   useDialogKeys(onClose, handleConfirm)
 
   function changeUnit(u: Unit) {
+    const cap = unitMax(u, maxMinutes)
+    if (cap < 1) return
     setUnit(u)
-    // A 1–12 face can't show values above 12, so clamp when switching to hours.
-    if (u === "hours" && amount > 12) setAmount(12)
+    // A face can't show values above its limit, so clamp when switching units.
+    if (amount > cap) setAmount(cap)
   }
 
   function openKeyboard() {
@@ -427,6 +457,7 @@ export function DurationPickerDialog({ value, onConfirm, onClose }: DurationPick
                     key={u}
                     className={`m3-meridiem-btn${unit === u ? " active" : ""}`}
                     onClick={() => changeUnit(u)}
+                    disabled={unitMax(u, maxMinutes) < 1}
                   >
                     {u === "seconds" ? "SEC" : u === "minutes" ? "MIN" : "HR"}
                   </button>
@@ -437,6 +468,7 @@ export function DurationPickerDialog({ value, onConfirm, onClose }: DurationPick
             <div className="m3-input-hint">
               {keyboard ? `0–${max} ${unit}` : preview}
             </div>
+            {limitText && <div className="m3-input-hint m3-limit-hint" data-testid="duration-limit">{limitText}</div>}
           </div>
 
           {!keyboard && (
@@ -446,6 +478,7 @@ export function DurationPickerDialog({ value, onConfirm, onClose }: DurationPick
               onChange={setAmount}
               label={t("picker.selectDuration")}
               valueText={preview}
+              max={max}
             />
           )}
         </div>
@@ -463,7 +496,7 @@ export function DurationPickerDialog({ value, onConfirm, onClose }: DurationPick
           <div className="m3-actions-right">
             <button className="m3-text-btn" onClick={handleClear}>{t("picker.clear")}</button>
             <button className="m3-text-btn" onClick={onClose}>{t("common.cancel")}</button>
-            <button className="m3-text-btn primary" onClick={handleConfirm} disabled={amount <= 0}>{t("picker.ok")}</button>
+            <button className="m3-text-btn primary" onClick={handleConfirm} disabled={!valid}>{t("picker.ok")}</button>
           </div>
         </div>
       </div>

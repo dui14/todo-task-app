@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import type { Task, AppData, Priority, Status } from "../App"
+import type { Task, AppData } from "../App"
 import { TimePickerDialog, DurationPickerDialog } from "../timePicker"
 import { toDateStr, parseDateStr, timeSlotMinutes, formatRange, formatTimeSlot } from "../dateUtils"
 import { useT } from "../i18n"
@@ -12,6 +12,8 @@ import DayTasksDialog from "../components/DayTasksDialog"
 import { newId } from "../features/lists/ids"
 import { CALENDAR_VISIBLE, capList, TASKS_VISIBLE } from "../features/lists/limits"
 import TableMore from "../components/TableMore"
+import { DurationText, PrioritySelect, StatusSelect, useDurationLimit } from "../features/tasks/TaskCells"
+import { doneToggle } from "../features/tasks/status"
 
 interface Props {
   data: AppData
@@ -37,6 +39,7 @@ export default function WeekView({ data, updateTask, addTask, addTasks, deleteTa
   const [copyDay, setCopyDay] = useState<string | null>(null)
   const [timePicker, setTimePicker] = useState<{ id: string; value: string } | null>(null)
   const [durationPicker, setDurationPicker] = useState<{ id: string; value: string } | null>(null)
+  const durationLimit = useDurationLimit()
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [copyTarget, setCopyTarget] = useState<Date | null>(null)
   const [tableExpanded, setTableExpanded] = useState(false)
@@ -46,8 +49,6 @@ export default function WeekView({ data, updateTask, addTask, addTasks, deleteTa
   const groupFmt = new Intl.DateTimeFormat(locale, { weekday: "long", day: "2-digit", month: "2-digit" })
   const dow = weekDates.map(d => dowFmt.format(d))
   const ft = (slot: string) => formatTimeSlot(slot, settings.timeFormat)
-  const prLabel = (p: Priority) => t(`priority.${p}`)
-  const stLabel = (s: Status) => t(`status.${s}`)
 
   function goTo(d: Date | null) {
     if (d) setParams({ d: toDateStr(d) }, { replace: true })
@@ -143,7 +144,7 @@ export default function WeekView({ data, updateTask, addTask, addTasks, deleteTa
                   <div
                     key={task.id}
                     className={`week-task-item ${task.completed ? "completed-item" : ""}`}
-                    style={{ borderLeft: `3px solid ${task.priority === "High" ? "#ef4444" : task.priority === "Medium" ? "#f59e0b" : "#22c55e"}` }}
+                    style={{ borderLeft: `3px solid var(--priority-${task.priority === "High" ? "high" : task.priority === "Medium" ? "med" : "low"}-text)` }}
                   >
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
@@ -151,7 +152,7 @@ export default function WeekView({ data, updateTask, addTask, addTasks, deleteTa
                           type="checkbox"
                           className="task-checkbox"
                           checked={task.completed}
-                          onChange={e => updateTask(task.id, { completed: e.target.checked, status: e.target.checked ? "Completed" : "Not Started" })}
+                          onChange={e => updateTask(task.id, doneToggle(task, e.target.checked))}
                           style={{ width: 13, height: 13 }}
                         />
                         <button
@@ -226,7 +227,7 @@ export default function WeekView({ data, updateTask, addTask, addTasks, deleteTa
               <tr>
                 <th style={{ width: 110 }}>{t("table.time")}</th>
                 <th>{t("table.task")}</th>
-                <th style={{ width: 90 }}>{t("table.priority")}</th>
+                <th style={{ width: 112 }}>{t("table.priority")}</th>
                 <th style={{ width: 120 }}>{t("table.status")}</th>
                 <th style={{ width: 80 }}>{t("table.duration")}</th>
                 <th style={{ width: 60, textAlign: "center" }}>{t("table.done")}</th>
@@ -269,18 +270,14 @@ export default function WeekView({ data, updateTask, addTask, addTasks, deleteTa
                     <input className="cell-input" value={task.description} onChange={e => updateTask(task.id, { description: e.target.value })} placeholder={t("calendar.taskPlaceholder")} />
                   </td>
                   <td data-cell="prio">
-                    <select className="cell-select" value={task.priority} onChange={e => updateTask(task.id, { priority: e.target.value as Priority })}>
-                      {(["High", "Medium", "Low"] as Priority[]).map(p => <option key={p} value={p}>{prLabel(p)}</option>)}
-                    </select>
+                    <PrioritySelect task={task} onChange={priority => updateTask(task.id, { priority })} />
                   </td>
                   <td data-cell="status">
-                    <select className="cell-select" value={task.status} onChange={e => updateTask(task.id, { status: e.target.value as Status })}>
-                      {(["Not Started", "In Progress", "Completed", "Deferred"] as Status[]).map(x => <option key={x} value={x}>{stLabel(x)}</option>)}
-                    </select>
+                    <StatusSelect task={task} onChange={status => updateTask(task.id, { status })} />
                   </td>
                   <td data-cell="dur">
                     <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                      <span style={{ fontSize: 12 }}>{task.duration || "—"}</span>
+                      <DurationText task={task} tasks={data.tasks} style={{ fontSize: 12 }} />
                       <button
                         className="time-pick-btn"
                         title={t("calendar.changeDuration")}
@@ -291,7 +288,7 @@ export default function WeekView({ data, updateTask, addTask, addTasks, deleteTa
                   </td>
                   <td data-cell="done" style={{ textAlign: "center" }}>
                     <input type="checkbox" className="task-checkbox" checked={task.completed}
-                      onChange={e => updateTask(task.id, { completed: e.target.checked, status: e.target.checked ? "Completed" : "Not Started" })} />
+                      onChange={e => updateTask(task.id, doneToggle(task, e.target.checked))} />
                   </td>
                   <td data-cell="del">
                     <button className="delete-btn" onClick={() => deleteTask(task.id)}>✕</button>
@@ -366,6 +363,7 @@ export default function WeekView({ data, updateTask, addTask, addTasks, deleteTa
       {durationPicker && (
         <DurationPickerDialog
           value={durationPicker.value}
+          {...durationLimit(data.tasks.find(x => x.id === durationPicker.id), data.tasks)}
           onConfirm={duration => updateTask(durationPicker.id, { duration })}
           onClose={() => setDurationPicker(null)}
         />
