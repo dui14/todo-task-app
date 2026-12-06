@@ -1,6 +1,6 @@
-# Whitelist: git only tracks the web app (source + what `npm ci && npm run build` needs).
-# Everything else stays on this machine: the desktop app (src-tauri/), tests, AI agent files
-# (AGENTS.md, CLAUDE.md, ai-context/, spec/, .claude/, .mcp.json), docs, build output.
+# Whitelist: git tracks the web app, its tests (test/, vitest.config.ts), CI (.github/) and the release script.
+# Everything else stays on this machine: the desktop app (src-tauri/), AI agent files
+# (AGENTS.md, CLAUDE.md, ai-context/, spec/, .claude/, .mcp.json), docs, release/ and build output.
 # Guarded by test/web/repo-files.test.ts.
 /*
 !/.gitignore
@@ -12,6 +12,11 @@
 !/tsconfig.json
 !/vite.config.ts
 !/src/
+!/public/
+!/.github/
+!/scripts/
+!/test/
+!/vitest.config.ts
 
 
 # Never inside the tracked folders either
