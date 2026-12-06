@@ -16,6 +16,7 @@ import { syncCompletion } from "./features/tasks/status"
 import { useDataSync } from "./data/useDataSync"
 import { resolveSeason } from "./features/themes/seasons"
 import { Shape } from "./features/themes/shapes"
+import logoWordmark from "./assets/logo-wordmark.png"
 
 export type Priority = "High" | "Medium" | "Low"
 export type Status = "Not Started" | "In Progress" | "Completed" | "Deferred"
@@ -253,12 +254,8 @@ function AppShell() {
           <div className="header-inner">
             <div className="header-left">
               <div className="app-logo">
-                <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-                  <rect x="2" y="2" width="8" height="8" rx="2" fill="currentColor" opacity="0.9"/>
-                  <rect x="12" y="2" width="8" height="8" rx="2" fill="currentColor" opacity="0.5"/>
-                  <rect x="2" y="12" width="8" height="8" rx="2" fill="currentColor" opacity="0.5"/>
-                  <rect x="12" y="12" width="8" height="8" rx="2" fill="currentColor" opacity="0.9"/>
-                </svg>
+                {/* Wordmark from logo.png, light-ink variant: the header is dark in every mode and season. */}
+                <img className="app-logo-img" src={logoWordmark} alt="" width={89} height={28} />
                 <span className="app-title">TDoTask</span>
               </div>
               <nav className="app-nav">

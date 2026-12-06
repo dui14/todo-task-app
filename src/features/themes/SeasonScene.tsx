@@ -83,6 +83,11 @@ function Summer() {
           <stop offset="0" stopColor="#8fd8e8" />
           <stop offset="1" stopColor="#2aa7c4" />
         </linearGradient>
+        {/* The waves are wider than the sea so the tide can slide them; the svg overflows (for the sun),
+            so they are clipped to the water or they spill over the cards beside the scene. */}
+        <clipPath id="scene-sea-clip">
+          <rect x="0" y="300" width="300" height="100" />
+        </clipPath>
       </defs>
       <g className="scene-spin" style={{ transformOrigin: "232px 74px" }}>
         {Array.from({ length: 12 }, (_, i) => (
@@ -92,9 +97,11 @@ function Summer() {
       <circle cx="232" cy="74" r="26" fill="#ffcc4d" />
       <circle cx="232" cy="74" r="18" fill="#ffdb7a" />
       <rect x="0" y="300" width="300" height="100" fill="url(#scene-sea)" />
+      <g clipPath="url(#scene-sea-clip)">
       <g className="scene-tide">
         <path d="M-60 312 q15 -8 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0" stroke="#e9f8fb" strokeWidth="3" fill="none" strokeLinecap="round" />
         <path d="M-75 336 q15 -8 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0" stroke="#bfeaf3" strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.8" />
+      </g>
       </g>
       <ellipse cx="118" cy="340" rx="112" ry="26" fill="#f3d9a4" />
       <ellipse cx="118" cy="334" rx="96" ry="16" fill="#f7e4bb" />

@@ -1,6 +1,15 @@
-# TDoTask
+<div align="center">
 
-**Plan your day, week, month.** A personal task planner for desktop and web.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.png">
+  <img src=".github/assets/logo-light.png" alt="TDoTask" width="360">
+</picture>
+
+**Plan your day, week, month.** A personal, offline task planner for desktop and web.
+
+<img src=".github/assets/webapp.png" alt="TDoTask daily view" width="900">
+
+</div>
 
 ## Features
 
