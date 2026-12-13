@@ -28,7 +28,7 @@ describe("IPC contract between repository.ts and main.rs", () => {
   })
 
   it("Live web API dispatches every data command except desktop-only file saving", () => {
-    expect(dispatched).toEqual(dataCmds.filter(c => c !== "save_to_downloads"))
+    expect(dispatched).toEqual(dataCmds.filter(c => c !== "save_to_downloads" && c !== "reveal_in_explorer"))
   })
 
   it("update_task allow-list covers every editable Task field", () => {

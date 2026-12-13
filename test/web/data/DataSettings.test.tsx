@@ -5,16 +5,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 const calls: string[] = []
-const saveExportFile = vi.fn(async (name: string) => {
+const saveExportFile = vi.fn(async (name: string): Promise<{ path: string | null }> => {
   calls.push(`save:${name}`)
   return { path: "/home/x/Downloads/" + name }
 })
 const importData = vi.fn(async (_p: unknown) => {
   calls.push("import")
 })
+const revealInExplorer = vi.fn(async (_path: string) => {})
 vi.mock("../../../src/data/repository", () => ({
   saveExportFile: (name: string) => saveExportFile(name),
   importData: (p: unknown) => importData(p),
+  revealInExplorer: (path: string) => revealInExplorer(path),
 }))
 
 import DataSettings from "../../../src/features/data/DataSettings"
@@ -66,6 +68,7 @@ beforeEach(() => {
   calls.length = 0
   saveExportFile.mockClear()
   importData.mockClear()
+  revealInExplorer.mockClear()
   host = document.createElement("div")
   document.body.appendChild(host)
   root = createRoot(host)
@@ -76,12 +79,25 @@ afterEach(() => {
 })
 
 describe("DataSettings", () => {
-  it("exports with a timestamped name and shows the saved path", async () => {
+  it("exports with a timestamped name and shows the saved path as a reveal control", async () => {
     await mount(<DataSettings data={sample} onImported={() => {}} />)
     await click("export-btn")
     await waitFor(() => expect(text("data-status")).toMatch(/^Saved to .*TDoTask-/))
     expect(saveExportFile.mock.calls[0][0]).toMatch(/^TDoTask-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.xlsx$/)
-  })
+    const pathBtn = must("export-path")
+    expect(pathBtn.textContent).toMatch(/TDoTask-.*\.xlsx$/)
+    expect(pathBtn.getAttribute("title")).toBe(pathBtn.textContent)
+    await act(async () => void pathBtn.click())
+    expect(revealInExplorer).toHaveBeenCalledWith(pathBtn.textContent)
+  }, 30_000)
+
+  it("does not show a path control when the download has no saved path", async () => {
+    saveExportFile.mockResolvedValueOnce({ path: null })
+    await mount(<DataSettings data={sample} onImported={() => {}} />)
+    await click("export-btn")
+    await waitFor(() => expect(text("data-status")).toMatch(/^Downloaded /))
+    expect($("export-path")).toBeNull()
+  }, 30_000)
 
   it("hides the date input for All and exports txt", async () => {
     await mount(<DataSettings data={sample} onImported={() => {}} />)

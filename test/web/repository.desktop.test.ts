@@ -51,4 +51,10 @@ describe("repository (desktop / Tauri mode)", () => {
     invoke.mockRejectedValueOnce("db locked")
     await expect(repo.deleteTask("1")).rejects.toBe("db locked")
   })
+
+  it("reveals a file in Explorer through IPC", async () => {
+    const path = "C:\\Users\\x\\Downloads\\a.xlsx"
+    await repo.revealInExplorer(path)
+    expect(invoke).toHaveBeenCalledWith("reveal_in_explorer", { path })
+  })
 })
