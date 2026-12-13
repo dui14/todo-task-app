@@ -1,6 +1,6 @@
 import { useRef, useState } from "react"
 import type { AppData } from "../../App"
-import { importData, saveExportFile } from "../../data/repository"
+import { importData, revealInExplorer, saveExportFile } from "../../data/repository"
 import { toDateStr, parseDateStr, formatDMY } from "../../dateUtils"
 import { useT, type MessageKey } from "../../i18n"
 import { useSettings } from "../../settings/SettingsContext"
@@ -20,13 +20,34 @@ const SCOPES: ExportScope[] = ["daily", "weekly", "monthly", "all"]
 const FORMATS: ExportFormat[] = ["xlsx", "txt"]
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-type Status = { kind: "ok" | "error"; text: string } | null
+type Status = { kind: "ok"; text: string; path?: string } | { kind: "error"; text: string } | null
 
 /** Moves the export anchor by whole weeks or months; the anchor's own week/month is what gets exported. */
 export function shiftAnchor(anchor: string, scope: "weekly" | "monthly", step: number): string {
   const d = parseDateStr(anchor)
   if (scope === "weekly") return toDateStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() + step * 7))
   return toDateStr(new Date(d.getFullYear(), d.getMonth() + step, 1))
+}
+
+function SavedPathLabel({ path }: { path: string }) {
+  const { t } = useT()
+  const marker = "\u0001"
+  const [before, after] = t("data.export.savedTo", { path: marker }).split(marker)
+  return (
+    <>
+      {before}
+      <button
+        type="button"
+        className="data-export-path"
+        data-testid="export-path"
+        title={path}
+        onClick={() => { void revealInExplorer(path) }}
+      >
+        {path}
+      </button>
+      {after}
+    </>
+  )
 }
 
 function PeriodStepper({ scope, anchor, onChange }: { scope: "weekly" | "monthly"; anchor: string; onChange: (a: string) => void }) {
@@ -72,7 +93,11 @@ export default function DataSettings({ data, onImported }: DataSettingsProps) {
     try {
       const file = await buildExportFile(data, scope, parseDateStr(anchor || toDateStr(new Date())), format, t, settings.timeFormat)
       const { path } = await saveExportFile(file.name, file.bytes, file.mime)
-      setStatus({ kind: "ok", text: path ? t("data.export.savedTo", { path }) : t("data.export.downloaded", { name: file.name }) })
+      setStatus(
+        path
+          ? { kind: "ok", text: t("data.export.savedTo", { path }), path }
+          : { kind: "ok", text: t("data.export.downloaded", { name: file.name }) },
+      )
     } catch (e) {
       setStatus({ kind: "error", text: t("data.export.error", { message: errMsg(e) }) })
     } finally {
@@ -176,7 +201,7 @@ export default function DataSettings({ data, onImported }: DataSettingsProps) {
       <div className="data-status-row" aria-live="polite">
         {status && (
           <span data-testid="data-status" className={status.kind === "ok" ? "settings-status-ok" : "settings-status-error"}>
-            {status.text}
+            {status.kind === "ok" && status.path ? <SavedPathLabel path={status.path} /> : status.text}
           </span>
         )}
       </div>

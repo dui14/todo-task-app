@@ -2,11 +2,13 @@ import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import type { Task, AppData, Priority } from "../App"
 import { TimePickerDialog, DurationPickerDialog } from "../timePicker"
-import { toDateStr, parseDateStr, timeSlotMinutes, formatRange, formatTimeSlot } from "../dateUtils"
+import { toDateStr, parseDateStr, timeSlotMinutes, formatRange, formatTimeSlot, formatDMY } from "../dateUtils"
 import { useT } from "../i18n"
 import { useSettings } from "../settings/SettingsContext"
 import { addMonths, copyMonth, makeIdFactory, monthKey, monthRange, parseMonthKey, yearOptions } from "../features/calendar/calendarMath"
 import CopyDialog from "../features/calendar/CopyDialog"
+import ConfirmDialog, { TrashIcon, confirmTaskLine } from "../features/calendar/ConfirmDialog"
+import PeriodMenu from "../features/calendar/PeriodMenu"
 import "../features/calendar/calendar.css"
 import DayTasksDialog from "../components/DayTasksDialog"
 import { newId } from "../features/lists/ids"
@@ -91,6 +93,7 @@ export default function MonthView({ data, updateTask, addTask, addTasks, deleteT
   const month = shown.getMonth()
   const ym = monthKey(shown)
   const [copyTarget, setCopyTarget] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<{ kind: "month" } | { kind: "day"; date: string } | null>(null)
 
   const monthFmt = new Intl.DateTimeFormat(locale, { month: "long" })
   const monthNames = Array.from({ length: 12 }, (_, i) => monthFmt.format(new Date(2024, i, 1)))
@@ -205,7 +208,15 @@ export default function MonthView({ data, updateTask, addTask, addTasks, deleteT
               onChange={e => goTo(new Date(Number(e.target.value), month, 1))}>
               {years.map(y => <option key={y} value={y}>{y}</option>)}
             </select>
-            <button className="cal-btn" data-testid="copy-month-btn" onClick={() => setCopyTarget(monthKey(addMonths(shown, 1)))}>⧉ {t("calendar.copyMonth")}</button>
+            <PeriodMenu
+              copyTestId="copy-month-btn"
+              deleteTestId="delete-month-btn"
+              onCopy={() => setCopyTarget(monthKey(addMonths(shown, 1)))}
+              onDelete={() => setPendingDelete({ kind: "month" })}
+              onCompleteAll={() => monthTasks.filter(x => !x.completed).forEach(task => updateTask(task.id, doneToggle(task, true)))}
+              deleteDisabled={monthTasks.length === 0}
+              completeDisabled={monthTasks.every(x => x.completed)}
+            />
           </div>
         </div>
       </div>
@@ -283,6 +294,16 @@ export default function MonthView({ data, updateTask, addTask, addTasks, deleteT
                     ) : (
                       <>
                         <button className="month-cell-btn" onClick={() => addTaskForDate(ds)} title={t("common.addTask")} aria-label={t("common.addTask")}>+</button>
+                        <button
+                          className="month-cell-btn"
+                          data-testid={`month-delete-day-${ds}`}
+                          disabled={dayTasks.length === 0}
+                          title={t("calendar.deleteDay")}
+                          aria-label={t("calendar.deleteDay")}
+                          onClick={() => { if (dayTasks.length > 0) setPendingDelete({ kind: "day", date: ds }) }}
+                        >
+                          <TrashIcon size={12} />
+                        </button>
                         <button className="month-cell-btn" onClick={() => { setCopyDate(ds); setCopyDateValue("") }} title={t("calendar.copyFromDate")} aria-label={t("calendar.copyFromDate")}>⧉</button>
                       </>
                     )}
@@ -381,6 +402,30 @@ export default function MonthView({ data, updateTask, addTask, addTasks, deleteT
           onAdd={() => addTaskForDate(openDay)}
         />
       )}
+
+      {pendingDelete && (() => {
+        const tasks = pendingDelete.kind === "month"
+          ? monthTasks
+          : (tasksByDate[pendingDelete.date] ?? [])
+        const ids = tasks.map(x => x.id)
+        const title = pendingDelete.kind === "month" ? t("calendar.deleteMonth") : t("calendar.deleteDay")
+        const untitled = t("common.untitled")
+        const src = monthRange(ym)
+        const range = pendingDelete.kind === "month"
+          ? `${formatDMY(src.first)} → ${formatDMY(src.last)}`
+          : formatDMY(parseDateStr(pendingDelete.date))
+        return (
+          <ConfirmDialog
+            title={title}
+            body={t("calendar.deleteConfirmBody", { count: ids.length })}
+            range={range}
+            items={tasks.map(task => confirmTaskLine(task, untitled, ft))}
+            canConfirm={ids.length > 0}
+            onConfirm={() => { ids.forEach(deleteTask); setPendingDelete(null) }}
+            onClose={() => setPendingDelete(null)}
+          />
+        )
+      })()}
 
       {copyTarget && (() => {
         const src = monthRange(ym)

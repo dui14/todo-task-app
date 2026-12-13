@@ -3,6 +3,22 @@
 .data-date { width: auto; }
 .data-status-row { padding: 0 16px 12px; font-size: 13px; min-height: 0; overflow-wrap: anywhere; }
 .data-status-row:empty { display: none; }
+.data-export-path {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.data-export-path:hover { color: var(--primary-hover); }
+.data-export-path:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .data-scrim {
   position: fixed; inset: 0; z-index: 150; display: flex; align-items: center; justify-content: center;

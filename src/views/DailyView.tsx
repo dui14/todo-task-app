@@ -1,7 +1,7 @@
 import { useState } from "react"
 import type { Task, ImportantDate, AppData, Priority } from "../App"
 import { TimePickerDialog, DurationPickerDialog } from "../timePicker"
-import { formatTimeSlot, timeSlotMinutes, toDateStr } from "../dateUtils"
+import { formatTimeSlot, timeSlotMinutes, toDateStr, formatDMY, parseDateStr } from "../dateUtils"
 import { useT } from "../i18n"
 import { useSettings } from "../settings/SettingsContext"
 import LiveControl from "../features/desktop/LiveControl"
@@ -11,6 +11,10 @@ import ListDialog from "../components/ListDialog"
 import DayTasksDialog from "../components/DayTasksDialog"
 import { DurationText, PrioritySelect, StatusSelect, useDurationLimit } from "../features/tasks/TaskCells"
 import { doneToggle } from "../features/tasks/status"
+import ConfirmDialog, { confirmTaskLine } from "../features/calendar/ConfirmDialog"
+import CopyDialog from "../features/calendar/CopyDialog"
+import PeriodMenu from "../features/calendar/PeriodMenu"
+import { addDays } from "../features/calendar/calendarMath"
 
 /** Focus an input that appears on the next render (inline row or inside a dialog). */
 function focusLater(selector: string) {
@@ -80,6 +84,9 @@ export default function DailyView({ data, updateTask, addTask, deleteTask, updat
   }
 
   const [dialog, setDialog] = useState<"dates" | "priorities" | "tasks" | null>(null)
+  const [pendingDelete, setPendingDelete] = useState(false)
+  const [copyTarget, setCopyTarget] = useState<string | null>(null)
+  const ft = (slot: string) => formatTimeSlot(slot, settings.timeFormat)
   const dates = capList(data.importantDates, SHORT_LIST_VISIBLE)
   const priorities = capList(data.top3, SHORT_LIST_VISIBLE)
   const tasks = capList(todayTasks, TASKS_VISIBLE)
@@ -247,7 +254,18 @@ export default function DailyView({ data, updateTask, addTask, deleteTask, updat
       <div className="card">
         <div className="card-header">
           <span className="card-title">{t("daily.tasks")}</span>
-          <button className="add-row-btn" style={{ width: "auto", marginTop: 0, padding: "3px 10px", fontSize: 11.5 }} onClick={() => addTask(newTask())}>+ {t("common.addTask")}</button>
+          <div className="card-header-actions">
+            <button className="add-row-btn" style={{ width: "auto", marginTop: 0, padding: "3px 10px", fontSize: 11.5 }} onClick={() => addTask(newTask())}>+ {t("common.addTask")}</button>
+            <PeriodMenu
+              copyTestId="copy-day-btn"
+              deleteTestId="delete-day-btn"
+              onCopy={() => setCopyTarget(toDateStr(addDays(today, 1)))}
+              onDelete={() => { if (total > 0) setPendingDelete(true) }}
+              onCompleteAll={() => todayTasks.filter(task => !task.completed).forEach(task => updateTask(task.id, doneToggle(task, true)))}
+              deleteDisabled={total === 0}
+              completeDisabled={todayTasks.every(task => task.completed)}
+            />
+          </div>
         </div>
         <div className="task-table-wrap">
           <table className="task-table">
@@ -349,6 +367,45 @@ export default function DailyView({ data, updateTask, addTask, deleteTask, updat
           </button>
         </div>
       </div>
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title={t("calendar.deleteDay")}
+          body={t("calendar.deleteConfirmBody", { count: todayTasks.length })}
+          range={formatDMY(today)}
+          items={todayTasks.map(task => confirmTaskLine(task, t("common.untitled"), ft))}
+          canConfirm={todayTasks.length > 0}
+          onConfirm={() => { todayTasks.forEach(task => deleteTask(task.id)); setPendingDelete(false) }}
+          onClose={() => setPendingDelete(false)}
+        />
+      )}
+
+      {copyTarget && (() => {
+        const same = copyTarget === todayStr
+        const copies = todayTasks.map(task => ({ ...task, id: newId(), date: copyTarget, completed: false, status: "Not Started" as const }))
+        return (
+          <CopyDialog
+            title={t("calendar.copyDayTitle")}
+            sourceRange={formatDMY(today)}
+            picker={
+              <input
+                type="date"
+                className="cal-select"
+                data-testid="copy-day-select"
+                aria-label={t("calendar.targetDay")}
+                value={copyTarget}
+                onChange={e => setCopyTarget(e.target.value || copyTarget)}
+              />
+            }
+            targetRange={formatDMY(parseDateStr(copyTarget))}
+            summary={t("calendar.copySummary", { count: copies.length })}
+            same={same}
+            canConfirm={!same && copies.length > 0}
+            onConfirm={() => { copies.forEach(addTask); setCopyTarget(null) }}
+            onClose={() => setCopyTarget(null)}
+          />
+        )
+      })()}
 
       {dialog === "dates" && (
         <ListDialog
