@@ -222,6 +222,12 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
 
 // --- Export / Import ---
 
+/** Open Explorer with `path` selected. Desktop only; web rejects so the UI never shows a link. */
+export async function revealInExplorer(path: string): Promise<void> {
+  if (!isDesktop()) return Promise.reject(new Error("Reveal in Explorer is only available in the desktop app"))
+  return invoke("reveal_in_explorer", { path })
+}
+
 export async function saveExportFile(name: string, bytes: Uint8Array, mime: string): Promise<{ path: string | null }> {
   if (isDesktop()) {
     const path = await invoke<string>("save_to_downloads", { fileName: name, bytes: Array.from(bytes) })

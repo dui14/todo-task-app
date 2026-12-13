@@ -1,7 +1,12 @@
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
-import App from "../../src/App"
+import App, { Countdown } from "../../src/App"
+import { I18nProvider } from "../../src/i18n"
+import { SettingsProvider } from "../../src/settings/SettingsContext"
+import { DEFAULT_SETTINGS } from "../../src/settings/types"
+import type { Task } from "../../src/App"
+import { toDateStr } from "../../src/dateUtils"
 
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -12,6 +17,7 @@ afterEach(() => {
   act(() => root?.unmount())
   host?.remove()
   localStorage.clear()
+  vi.useRealTimers()
 })
 
 async function mount() {
@@ -63,6 +69,35 @@ describe("App (web mode)", () => {
     expect(JSON.parse(localStorage.getItem("tdotask_settings")!).language).toBe("vi")
     expect(document.documentElement.lang).toBe("vi")
     window.history.pushState({}, "", "/")
+  })
+
+  it("shows the first 15 characters of a long countdown description and the full title", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 13, 8, 0, 0))
+    const long = "Coding theory (kiến thức nền tảng, thuật toán, cấu trúc dữ liệu, OOP, database, networking, system design và backend)"
+    const task: Task = {
+      id: "c1", timeSlot: "9:00 AM", description: long, priority: "High", status: "Not Started",
+      duration: "", notes: "", completed: false, date: toDateStr(new Date()),
+    }
+    host = document.createElement("div")
+    document.body.appendChild(host)
+    await act(async () => {
+      root = createRoot(host!)
+      root.render(
+        <SettingsProvider initial={DEFAULT_SETTINGS}>
+          <I18nProvider lang="en">
+            <Countdown tasks={[task]} />
+          </I18nProvider>
+        </SettingsProvider>,
+      )
+    })
+    const name = host.querySelector(".countdown-task-name")!
+    expect(name.textContent).toBe(long.slice(0, 15) + "...")
+    expect(name.textContent).not.toContain(long.slice(15))
+    const label = name.closest(".countdown-label")!
+    expect(label.getAttribute("title")).toBe(long)
+    expect(label.classList.contains("countdown-ellipsis")).toBe(false)
+    vi.useRealTimers()
   })
 
   it("redirects the old /analyse route to /analytics", async () => {

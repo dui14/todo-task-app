@@ -2,11 +2,13 @@ import { Fragment, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import type { Task, AppData } from "../App"
 import { TimePickerDialog, DurationPickerDialog } from "../timePicker"
-import { toDateStr, parseDateStr, timeSlotMinutes, formatRange, formatTimeSlot } from "../dateUtils"
+import { toDateStr, parseDateStr, timeSlotMinutes, formatRange, formatTimeSlot, formatDMY } from "../dateUtils"
 import { useT } from "../i18n"
 import { useSettings } from "../settings/SettingsContext"
 import { addDays, copyWeek, isoWeek, makeIdFactory, parseDateParam, weekChoices, weekStart, weekTasks } from "../features/calendar/calendarMath"
 import CopyDialog from "../features/calendar/CopyDialog"
+import ConfirmDialog, { TrashIcon, confirmTaskLine } from "../features/calendar/ConfirmDialog"
+import PeriodMenu from "../features/calendar/PeriodMenu"
 import "../features/calendar/calendar.css"
 import DayTasksDialog from "../components/DayTasksDialog"
 import { newId } from "../features/lists/ids"
@@ -43,6 +45,7 @@ export default function WeekView({ data, updateTask, addTask, addTasks, deleteTa
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [copyTarget, setCopyTarget] = useState<Date | null>(null)
   const [tableExpanded, setTableExpanded] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<{ kind: "week" } | { kind: "day"; date: string } | null>(null)
 
   const dowFmt = new Intl.DateTimeFormat(locale, { weekday: "short" })
   const countLabel = (n: number) => (n === 1 ? t("calendar.taskOne", { count: 1 }) : t("common.tasksCount", { count: n }))
@@ -122,7 +125,15 @@ export default function WeekView({ data, updateTask, addTask, addTasks, deleteTa
             <button className="cal-btn" data-testid="week-prev" aria-label={t("calendar.prevWeek")} onClick={() => goTo(addDays(monday, -7))}>‹</button>
             <button className="cal-btn" data-testid="week-today" onClick={() => goTo(null)}>{t("calendar.thisWeekBtn")}</button>
             <button className="cal-btn" data-testid="week-next" aria-label={t("calendar.nextWeek")} onClick={() => goTo(addDays(monday, 7))}>›</button>
-            <button className="cal-btn" data-testid="copy-week-btn" onClick={() => setCopyTarget(addDays(monday, 7))}>⧉ {t("calendar.copyWeek")}</button>
+            <PeriodMenu
+              copyTestId="copy-week-btn"
+              deleteTestId="delete-week-btn"
+              onCopy={() => setCopyTarget(addDays(monday, 7))}
+              onDelete={() => setPendingDelete({ kind: "week" })}
+              onCompleteAll={() => allWeekTasks.filter(x => !x.completed).forEach(task => updateTask(task.id, doneToggle(task, true)))}
+              deleteDisabled={totalTasks === 0}
+              completeDisabled={allWeekTasks.every(x => x.completed)}
+            />
           </div>
         </div>
       </div>
@@ -177,19 +188,28 @@ export default function WeekView({ data, updateTask, addTask, addTasks, deleteTa
                   </button>
                 )}
               </div>
-              <div style={{ padding: "6px 8px", borderTop: "1px dashed var(--border)", display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
+              <div className="week-day-foot">
                 <button
                   className="add-row-btn"
-                  style={{ fontSize: 11, padding: "4px 8px", marginTop: 0, flex: 1 }}
+                  style={{ fontSize: 11, padding: "4px 6px", marginTop: 0, flex: 1, minWidth: 0 }}
                   onClick={() => addTaskForDay(ds)}
                 >
                   {t("calendar.addShort")}
                 </button>
                 <button
-                  className="add-row-btn"
+                  className="add-row-btn week-day-icon-btn"
+                  data-testid={`week-delete-day-${ds}`}
+                  disabled={tasks.length === 0}
+                  title={t("calendar.deleteDay")}
+                  aria-label={t("calendar.deleteDay")}
+                  onClick={() => { if (tasks.length > 0) setPendingDelete({ kind: "day", date: ds }) }}
+                >
+                  <TrashIcon size={12} />
+                </button>
+                <button
+                  className="add-row-btn week-day-icon-btn"
                   title={t("calendar.copyFromDay")}
                   aria-label={t("calendar.copyFromDay")}
-                  style={{ fontSize: 11, padding: "4px 8px", marginTop: 0, flex: "none", width: "auto" }}
                   onClick={() => setCopyDay(copyDay === ds ? null : ds)}
                 >
                   ⧉
@@ -314,6 +334,29 @@ export default function WeekView({ data, updateTask, addTask, addTasks, deleteTa
           onAdd={() => addTaskForDay(openDay)}
         />
       )}
+
+      {pendingDelete && (() => {
+        const tasks = pendingDelete.kind === "week"
+          ? allWeekTasks
+          : data.tasks.filter(x => x.date === pendingDelete.date)
+        const ids = tasks.map(x => x.id)
+        const title = pendingDelete.kind === "week" ? t("calendar.deleteWeek") : t("calendar.deleteDay")
+        const untitled = t("common.untitled")
+        const range = pendingDelete.kind === "week"
+          ? `${formatDMY(monday)} → ${formatDMY(weekDates[6])}`
+          : formatDMY(parseDateStr(pendingDelete.date))
+        return (
+          <ConfirmDialog
+            title={title}
+            body={t("calendar.deleteConfirmBody", { count: ids.length })}
+            range={range}
+            items={tasks.map(task => confirmTaskLine(task, untitled, ft))}
+            canConfirm={ids.length > 0}
+            onConfirm={() => { ids.forEach(deleteTask); setPendingDelete(null) }}
+            onClose={() => setPendingDelete(null)}
+          />
+        )
+      })()}
 
       {copyTarget && (() => {
         const toMonday = weekStart(copyTarget)

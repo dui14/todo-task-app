@@ -61,7 +61,7 @@ function parseTimeSlot(s: string): number {
   } catch { return 0 }
 }
 
-function Countdown({ tasks }: { tasks: Task[] }) {
+export function Countdown({ tasks }: { tasks: Task[] }) {
   const { t } = useT()
   const { settings } = useSettings()
   const [now, setNow] = useState(new Date())
@@ -104,9 +104,15 @@ function Countdown({ tasks }: { tasks: Task[] }) {
   const secs = diff % 60
   const pad = (n: number) => String(n).padStart(2, "0")
 
+  const fullName = next.task.description || t("common.untitled")
+  const shortName = fullName.length > 15 ? `${fullName.slice(0, 15)}...` : fullName
+
   return (
     <div className="countdown-widget">
-      <div className="countdown-label">{t("countdown.next")} <span className="countdown-task-name">{next.task.description || t("common.untitled")}</span></div>
+      <div className="countdown-label" title={fullName}>
+        {t("countdown.next")}{" "}
+        <span className="countdown-task-name">{shortName}</span>
+      </div>
       <div className="countdown-time">{pad(hrs)}:{pad(mins)}:{pad(secs)}</div>
       <div className="countdown-slot">@ {formatTimeSlot(next.task.timeSlot, settings.timeFormat)}</div>
     </div>

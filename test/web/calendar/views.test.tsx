@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { act } from "react"
+import { act, useState } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { MemoryRouter } from "react-router-dom"
 import MonthView from "../../../src/views/MonthView"
 import WeekView from "../../../src/views/WeekView"
+import DailyView from "../../../src/views/DailyView"
 import type { AppData, Task } from "../../../src/App"
 import { I18nProvider } from "../../../src/i18n"
 import { SettingsProvider } from "../../../src/settings/SettingsContext"
@@ -26,6 +27,7 @@ afterEach(() => { act(() => root.unmount()); host.remove() })
 
 const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid=${id}]`)!
 const click = (el: Element) => act(async () => { (el as HTMLElement).click() })
+const openMenu = async () => click(q("period-menu-btn"))
 
 function render(ui: React.ReactNode, url: string, opts: { lang?: "en" | "vi"; fmt?: "12h" | "24h" } = {}) {
   const props = { updateTask: () => {}, deleteTask: () => {}, updateTop3: () => {}, updateImportantDates: () => {} }
@@ -75,6 +77,7 @@ describe("MonthView navigation", () => {
     const addTask = vi.fn()
     const d = mkData([mk("a", "2027-01-28"), mk("b", "2027-01-31", { completed: true, status: "Completed" })])
     await render(<MonthView data={d} addTask={addTask} {...baseProps} />, "/month?ym=2027-01")
+    await openMenu()
     await click(q("copy-month-btn"))
     expect(q("copy-dialog")).toBeTruthy()
     expect(q("copy-target-range").textContent).toBe("01/02/27 - 28/02/27")
@@ -117,6 +120,7 @@ describe("WeekView navigation and copy", () => {
   it("copy week defaults to next week and calls addTask per task", async () => {
     const addTask = vi.fn()
     await render(<WeekView data={d} addTask={addTask} {...baseProps} />, "/week?d=2026-12-09")
+    await openMenu()
     await click(q("copy-week-btn"))
     expect(q("copy-target-range").textContent).toBe("14/12/26 - 20/12/26")
     await click(q("copy-confirm"))
@@ -127,6 +131,7 @@ describe("WeekView navigation and copy", () => {
 
   it("copy dialog picks the target week from one select; same week disables confirm", async () => {
     await render(<WeekView data={d} addTask={noop} {...baseProps} />, "/week?d=2026-12-09")
+    await openMenu()
     await click(q("copy-week-btn"))
     const select = q("copy-week-select") as HTMLSelectElement
     // 12 weeks back + source + 26 ahead, labelled with ISO week numbers and existing task counts.
@@ -161,5 +166,137 @@ describe("WeekView navigation and copy", () => {
     await render(<WeekView data={d} addTask={noop} {...baseProps} />, "/week")
     expect(q("week-range").textContent).toMatch(/^\d{2}\/\d{2}\/\d{2} - \d{2}\/\d{2}\/\d{2}$/)
     expect(toDateStr(new Date())).toBeTruthy()
+  })
+
+  it("week header trash confirms and deletes only that week's tasks", async () => {
+    const deleteTask = vi.fn()
+    await render(<WeekView data={d} addTask={noop} {...baseProps} deleteTask={deleteTask} />, "/week?d=2026-12-09")
+    await openMenu()
+    await click(q("delete-week-btn"))
+    expect(q("confirm-dialog")).toBeTruthy()
+    expect(q("confirm-body").textContent).toContain("07/12/26 → 13/12/26")
+    expect(q("confirm-body").textContent).toContain("mon")
+    expect(q("confirm-body").textContent).toContain("2")
+    await click(q("confirm-delete"))
+    expect(deleteTask.mock.calls.map(c => c[0]).sort()).toEqual(["mon", "sun"])
+    expect(document.querySelector("[data-testid=confirm-dialog]")).toBeNull()
+  })
+
+  it("week header trash cancel does not delete", async () => {
+    const deleteTask = vi.fn()
+    await render(<WeekView data={d} addTask={noop} {...baseProps} deleteTask={deleteTask} />, "/week?d=2026-12-09")
+    await openMenu()
+    await click(q("delete-week-btn"))
+    await click(q("confirm-cancel"))
+    expect(deleteTask).not.toHaveBeenCalled()
+    expect(document.querySelector("[data-testid=confirm-dialog]")).toBeNull()
+  })
+
+  it("week day trash confirms and deletes only that day", async () => {
+    const deleteTask = vi.fn()
+    await render(<WeekView data={d} addTask={noop} {...baseProps} deleteTask={deleteTask} />, "/week?d=2026-12-09")
+    await click(q("week-delete-day-2026-12-07"))
+    expect(q("confirm-body").textContent).toContain("07/12/26")
+    expect(q("confirm-body").textContent).toContain("mon")
+    expect(q("confirm-body").textContent).toContain("1")
+    await click(q("confirm-delete"))
+    expect(deleteTask.mock.calls.map(c => c[0])).toEqual(["mon"])
+  })
+})
+
+describe("MonthView bulk delete", () => {
+  it("month header trash deletes current-month tasks only", async () => {
+    const deleteTask = vi.fn()
+    const data = mkData([mk("jan1", "2027-01-10"), mk("jan2", "2027-01-11"), mk("dec", "2026-12-28"), mk("feb", "2027-02-03")])
+    await render(<MonthView data={data} addTask={noop} {...baseProps} deleteTask={deleteTask} />, "/month?ym=2027-01")
+    await openMenu()
+    await click(q("delete-month-btn"))
+    expect(q("confirm-body").textContent).toContain("01/01/27 → 31/01/27")
+    expect(q("confirm-body").textContent).toContain("jan1")
+    expect(q("confirm-body").textContent).toContain("2")
+    await click(q("confirm-delete"))
+    expect(deleteTask.mock.calls.map(c => c[0]).sort()).toEqual(["jan1", "jan2"])
+  })
+
+  it("month header trash cancel does not delete", async () => {
+    const deleteTask = vi.fn()
+    const data = mkData([mk("jan1", "2027-01-10")])
+    await render(<MonthView data={data} addTask={noop} {...baseProps} deleteTask={deleteTask} />, "/month?ym=2027-01")
+    await openMenu()
+    await click(q("delete-month-btn"))
+    await click(q("confirm-cancel"))
+    expect(deleteTask).not.toHaveBeenCalled()
+  })
+
+  it("month cell trash deletes only that date", async () => {
+    const deleteTask = vi.fn()
+    const data = mkData([mk("a", "2027-01-10"), mk("b", "2027-01-11")])
+    await render(<MonthView data={data} addTask={noop} {...baseProps} deleteTask={deleteTask} />, "/month?ym=2027-01")
+    await click(q("month-delete-day-2027-01-10"))
+    expect(q("confirm-body").textContent).toContain("10/01/27")
+    expect(q("confirm-body").textContent).toContain("a")
+    await click(q("confirm-delete"))
+    expect(deleteTask.mock.calls.map(c => c[0])).toEqual(["a"])
+  })
+})
+
+describe("DailyView bulk actions", () => {
+  const today = toDateStr(new Date())
+  const other = "2020-01-01"
+
+  function StatefulDaily({ tasks }: { tasks: Task[] }) {
+    const [data, setData] = useState(mkData(tasks))
+    return (
+      <DailyView
+        data={data}
+        addTask={noop}
+        updateTask={(id, patch) => setData(d => ({ ...d, tasks: d.tasks.map(t => t.id === id ? { ...t, ...patch } : t) }))}
+        deleteTask={id => setData(d => ({ ...d, tasks: d.tasks.filter(t => t.id !== id) }))}
+        updateTop3={noop}
+        updateImportantDates={noop}
+      />
+    )
+  }
+
+  it("places add, then the kebab menu in the tasks card header", async () => {
+    await render(<DailyView data={mkData([mk("a", today)])} addTask={noop} {...baseProps} />, "/daily")
+    const actions = document.querySelector(".card-header-actions")!
+    const kids = [...actions.children] as HTMLElement[]
+    expect(kids).toHaveLength(2)
+    expect(kids[0].textContent).toMatch(/Add task/)
+    expect(kids[1].querySelector("[data-testid=period-menu-btn]")).toBeTruthy()
+  })
+
+  it("complete-all marks that day's tasks done and is disabled when all are done", async () => {
+    await render(<StatefulDaily tasks={[mk("a", today), mk("b", today), mk("x", other)]} />, "/daily")
+    await openMenu()
+    await click(q("complete-all"))
+    const boxes = [...document.querySelectorAll(".task-table .task-checkbox")] as HTMLInputElement[]
+    expect(boxes.every(b => b.checked)).toBe(true)
+    await openMenu()
+    expect((q("complete-all") as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it("trash deletes today's tasks after confirm, cancel does not", async () => {
+    const deleteTask = vi.fn()
+    await render(<DailyView data={mkData([mk("a", today), mk("b", today), mk("x", other)])} addTask={noop} {...baseProps} deleteTask={deleteTask} />, "/daily")
+    await openMenu()
+    await click(q("delete-day-btn"))
+    await click(q("confirm-cancel"))
+    expect(deleteTask).not.toHaveBeenCalled()
+    await openMenu()
+    await click(q("delete-day-btn"))
+    expect(q("confirm-body").textContent).toMatch(/\d{2}\/\d{2}\/\d{2}/)
+    expect(q("confirm-body").textContent).toContain("a")
+    expect(q("confirm-body").textContent).toContain("2")
+    await click(q("confirm-delete"))
+    expect(deleteTask.mock.calls.map(c => c[0]).sort()).toEqual(["a", "b"])
+  })
+
+  it("complete-all and delete are disabled on an empty day", async () => {
+    await render(<DailyView data={mkData([])} addTask={noop} {...baseProps} />, "/daily")
+    await openMenu()
+    expect((q("complete-all") as HTMLButtonElement).disabled).toBe(true)
+    expect((q("delete-day-btn") as HTMLButtonElement).disabled).toBe(true)
   })
 })

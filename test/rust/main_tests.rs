@@ -285,10 +285,22 @@ fn dispatch_settings_top3_and_dates() {
 }
 
 #[test]
+fn reveal_path_must_be_absolute_without_newlines() {
+    assert!(validate_reveal_path("Downloads\\file.xlsx").is_err());
+    assert!(validate_reveal_path("C:\\a\n.xlsx").is_err());
+    assert!(validate_reveal_path("C:\\a\r.xlsx").is_err());
+    #[cfg(windows)]
+    assert!(validate_reveal_path(r"C:\Users\x\Downloads\TDoTask.xlsx").is_ok());
+    #[cfg(not(windows))]
+    assert!(validate_reveal_path("/tmp/TDoTask.xlsx").is_ok());
+}
+
+#[test]
 fn dispatch_rejects_unknown_commands_and_bad_args() {
     let mut conn = fresh();
     assert!(ops::dispatch(&mut conn, "set_autostart", serde_json::json!({ "enabled": true })).is_err());
     assert!(ops::dispatch(&mut conn, "save_to_downloads", serde_json::json!({})).is_err());
+    assert!(ops::dispatch(&mut conn, "reveal_in_explorer", serde_json::json!({ "path": "C:\\\\a.xlsx" })).is_err());
     assert!(ops::dispatch(&mut conn, "add_task", serde_json::json!({ "task": 1 })).is_err());
     assert!(ops::dispatch(&mut conn, "set_settings", serde_json::json!({ "json": "{not json" })).is_err());
 }

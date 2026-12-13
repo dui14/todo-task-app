@@ -68,6 +68,10 @@ describe("repository (web / localStorage mode)", () => {
     expect(await repo.getAllData()).toEqual(before)
   })
 
+  it("rejects revealInExplorer outside the desktop app", async () => {
+    await expect(repo.revealInExplorer("C:\\\\Users\\\\x\\\\a.xlsx")).rejects.toThrow(/desktop app/)
+  })
+
   it("saves top3 and important dates", async () => {
     await repo.setTop3(["a", "b", "c"])
     await repo.setImportantDates([{ id: "d1", date: "2026-12-25", description: "Xmas" }])
